@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const sort = sp.get("sort");
   const maxPrice = Number(sp.get("maxPrice") || 0);
 
-  let results = getAllProducts();
+  let results = await getAllProducts();
 
   if (category && category !== "all") {
     results = results.filter((p) => p.category === category);
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
       newArrival: true,
     };
 
-    addCustomProduct(newProduct);
+    await addCustomProduct(newProduct);
     return NextResponse.json({ ok: true, product: newProduct }, { status: 201 });
   } catch (err) {
     console.error("Add product error:", err);
@@ -140,7 +140,7 @@ export async function PATCH(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Product ID required" }, { status: 400 });
   }
-  const updated = updateProductOverride(id, { price, inStock });
+  const updated = await updateProductOverride(id, { price, inStock });
   return NextResponse.json({ ok: true, product: updated });
 }
 
@@ -152,6 +152,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Product ID required" }, { status: 400 });
   }
-  deleteProductById(id);
+  await deleteProductById(id);
   return NextResponse.json({ ok: true });
 }

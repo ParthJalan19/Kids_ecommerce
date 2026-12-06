@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   createSessionToken,
+  createUser,
   findUserByEmail,
   hashPassword,
-  readUsers,
   SESSION_COOKIE_NAME,
   toPublicUser,
   UserAccount,
-  writeUsers,
 } from "@/lib/authStore";
 
 export async function POST(req: NextRequest) {
@@ -42,7 +41,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (findUserByEmail(email)) {
+    if (await findUserByEmail(email)) {
       return NextResponse.json(
         { error: "An account with this email already exists. Please sign in." },
         { status: 409 }
@@ -59,8 +58,7 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    const users = readUsers();
-    writeUsers([newUser, ...users]);
+    await createUser(newUser);
 
     const pub = toPublicUser(newUser);
     const token = createSessionToken(pub);

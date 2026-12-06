@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { BRAND, formatINR } from "./catalog";
+import { getMongoDb } from "./mongodb";
 import { OrderRecord } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -14,7 +15,16 @@ export interface OwnerAlertLog {
   summary: string;
 }
 
-function appendAlertLog(entry: OwnerAlertLog) {
+async function persistAlertLog(entry: OwnerAlertLog) {
+  const db = await getMongoDb();
+  if (db) {
+    try {
+      await db.collection<OwnerAlertLog>("owner_alerts").insertOne({ ...entry });
+      return;
+    } catch {
+      // fall through to local
+    }
+  }
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     const existing: OwnerAlertLog[] = fs.existsSync(ALERTS_FILE)
@@ -26,7 +36,30 @@ function appendAlertLog(entry: OwnerAlertLog) {
       "utf-8"
     );
   } catch {
-    // ignore read-only FS in serverless environments
+    // ignore read-only FS
+  }
+}
+
+export async function readOwnerAlerts(): Promise<OwnerAlertLog[]> {
+  const db = await getMongoDb();
+  if (db) {
+    try {
+      const docs = await db
+        .collection<OwnerAlertLog>("owner_alerts")
+        .find({}, { projection: { _id: 0 } })
+        .sort({ timestamp: -1 })
+        .limit(50)
+        .toArray();
+      return docs as unknown as OwnerAlertLog[];
+    } catch {
+      // fall through
+    }
+  }
+  try {
+    if (!fs.existsSync(ALERTS_FILE)) return [];
+    return JSON.parse(fs.readFileSync(ALERTS_FILE, "utf-8"));
+  } catch {
+    return [];
   }
 }
 
@@ -47,10 +80,12 @@ export async function sendOwnerOrderAlert(
     `Items: ${itemSummary}`,
   ].join("\n");
 
-  // 1. Always log clearly on the server console
-  console.log("\n================ OWNER PAYMENT ALERT ================\n" + summary + "\n=====================================================\n");
+  console.log(
+    "\n================ OWNER PAYMENT ALERT ================\n" +
+      summary +
+      "\n=====================================================\n"
+  );
 
-  // 2. Optional Webhook Alert (WhatsApp API / Make.com / Zapier / n8n / Slack / Discord)
   const webhookUrl = process.env.OWNER_WEBHOOK_URL;
   if (webhookUrl) {
     try {
@@ -59,8 +94,8 @@ export async function sendOwnerOrderAlert(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           event: "order.created",
-          text: summary, // Slack/Discord compatible
-          content: summary, // Discord compatible
+          text: summary,
+          content: summary,
           order,
         }),
       });
@@ -70,7 +105,6 @@ export async function sendOwnerOrderAlert(
     }
   }
 
-  // 3. Optional Resend Email Alert to Owner
   const resendKey = process.env.RESEND_API_KEY;
   const ownerEmail = process.env.OWNER_ALERT_EMAIL || BRAND.email;
   if (resendKey && ownerEmail) {
@@ -102,6 +136,6 @@ export async function sendOwnerOrderAlert(
     summary,
   };
 
-  appendAlertLog(entry);
+  await persistAlertLog(entry);
   return entry;
 }

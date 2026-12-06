@@ -8,7 +8,7 @@ interface PageProps {
 
 async function OrderContent({ params }: PageProps) {
   const { id } = await params;
-  const order = findOrderById(id) || null;
+  const order = (await findOrderById(id)) || null;
   return <OrderDetailClient orderId={id} initialOrder={order} />;
 }
 

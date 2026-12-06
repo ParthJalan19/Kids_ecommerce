@@ -18,7 +18,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = getAllProducts().find((p) => p.slug === slug);
+  const product = (await getAllProducts()).find((p) => p.slug === slug);
   if (!product) {
     return { title: "Product Not Found" };
   }
@@ -35,7 +35,7 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
-  const allProducts = getAllProducts();
+  const allProducts = await getAllProducts();
   const product = allProducts.find((p) => p.slug === slug);
 
   if (!product) {

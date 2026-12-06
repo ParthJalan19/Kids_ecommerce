@@ -9,13 +9,13 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   const email = req.nextUrl.searchParams.get("email")?.trim().toLowerCase();
   if (id) {
-    const order = findOrderById(id);
+    const order = await findOrderById(id);
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
     return NextResponse.json({ order });
   }
-  let orders = readOrders();
+  let orders = await readOrders();
   if (email) {
     orders = orders.filter(
       (o) => o.shippingAddress.email?.toLowerCase() === email
@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Order ID required" }, { status: 400 });
   }
 
-  const existing = findOrderById(id);
+  const existing = await findOrderById(id);
   if (!existing) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest) {
     paymentStatus: paymentStatus ?? existing.paymentStatus,
     status: status ?? existing.status,
   };
-  saveOrder(updated);
+  await saveOrder(updated);
   return NextResponse.json({ ok: true, order: updated });
 }
 
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
       estimatedDelivery,
     };
 
-    saveOrder(order);
+    await saveOrder(order);
 
     // Send instant owner alert (Server log + optional Webhook / Resend Email)
     const ownerAlert = await sendOwnerOrderAlert(order);

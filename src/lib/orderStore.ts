@@ -1,11 +1,12 @@
 import fs from "fs";
 import path from "path";
+import { getMongoDb } from "./mongodb";
 import { OrderRecord } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 
-function ensureStore() {
+function ensureLocalStore() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -14,9 +15,9 @@ function ensureStore() {
   }
 }
 
-export function readOrders(): OrderRecord[] {
+function readLocalOrders(): OrderRecord[] {
   try {
-    ensureStore();
+    ensureLocalStore();
     const raw = fs.readFileSync(ORDERS_FILE, "utf-8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -25,18 +26,49 @@ export function readOrders(): OrderRecord[] {
   }
 }
 
-export function saveOrder(order: OrderRecord): OrderRecord {
-  const existing = readOrders();
+export async function readOrders(): Promise<OrderRecord[]> {
+  const db = await getMongoDb();
+  if (db) {
+    const docs = await db
+      .collection<OrderRecord>("orders")
+      .find({}, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
+    return docs as unknown as OrderRecord[];
+  }
+  return readLocalOrders();
+}
+
+export async function saveOrder(order: OrderRecord): Promise<OrderRecord> {
+  const db = await getMongoDb();
+  if (db) {
+    await db
+      .collection<OrderRecord>("orders")
+      .updateOne({ id: order.id }, { $set: { ...order } }, { upsert: true });
+    return order;
+  }
+
+  const existing = readLocalOrders();
   const next = [order, ...existing.filter((o) => o.id !== order.id)];
   try {
-    ensureStore();
+    ensureLocalStore();
     fs.writeFileSync(ORDERS_FILE, JSON.stringify(next, null, 2), "utf-8");
   } catch {
-    // Fallback gracefully if filesystem is read-only in serverless environments
+    // ignore read-only FS
   }
   return order;
 }
 
-export function findOrderById(id: string): OrderRecord | undefined {
-  return readOrders().find((o) => o.id.toUpperCase() === id.toUpperCase());
+export async function findOrderById(
+  id: string
+): Promise<OrderRecord | undefined> {
+  const db = await getMongoDb();
+  if (db) {
+    const doc = await db.collection<OrderRecord>("orders").findOne(
+      { id: { $regex: `^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" } },
+      { projection: { _id: 0 } }
+    );
+    return (doc as unknown as OrderRecord) || undefined;
+  }
+  return readLocalOrders().find((o) => o.id.toUpperCase() === id.toUpperCase());
 }

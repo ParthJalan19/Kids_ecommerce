@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   findUserById,
-  readUsers,
   SESSION_COOKIE_NAME,
   toPublicUser,
+  updateUserById,
   verifySessionToken,
-  writeUsers,
 } from "@/lib/authStore";
 
 export async function GET(req: NextRequest) {
@@ -14,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ user: null });
   }
-  const user = findUserById(session.id);
+  const user = await findUserById(session.id);
   if (!user) {
     return NextResponse.json({ user: null });
   }
@@ -39,20 +38,16 @@ export async function PATCH(req: NextRequest) {
     };
   };
 
-  const users = readUsers();
-  const idx = users.findIndex((u) => u.id === session.id);
-  if (idx === -1) {
+  const patch: Record<string, unknown> = {};
+  if (body.name?.trim()) patch.name = body.name.trim();
+  if (body.phone !== undefined) patch.phone = body.phone.replace(/\D/g, "");
+  if (body.savedAddress !== undefined) patch.savedAddress = body.savedAddress;
+
+  const updated = await updateUserById(session.id, patch);
+  if (!updated) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
-
-  users[idx] = {
-    ...users[idx],
-    name: body.name?.trim() || users[idx].name,
-    phone: body.phone !== undefined ? body.phone.replace(/\D/g, "") : users[idx].phone,
-    savedAddress: body.savedAddress ?? users[idx].savedAddress,
-  };
-  writeUsers(users);
-  return NextResponse.json({ ok: true, user: toPublicUser(users[idx]) });
+  return NextResponse.json({ ok: true, user: toPublicUser(updated) });
 }
 
 export async function DELETE() {

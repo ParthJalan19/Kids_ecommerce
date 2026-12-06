@@ -1,9 +1,14 @@
-import fs from "fs";
-import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { readOrders } from "@/lib/orderStore";
-import { readUsers, SESSION_COOKIE_NAME, toPublicUser, verifySessionToken } from "@/lib/authStore";
+import {
+  readUsers,
+  SESSION_COOKIE_NAME,
+  toPublicUser,
+  verifySessionToken,
+} from "@/lib/authStore";
 import { getAllProducts } from "@/lib/productStore";
+import { readOwnerAlerts } from "@/lib/ownerAlert";
+import { getMongoDb, isMongoConfigured } from "@/lib/mongodb";
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
@@ -12,26 +17,26 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
 
-  const orders = readOrders();
-  const products = getAllProducts();
-  const users = readUsers().map(toPublicUser);
+  const [orders, products, rawUsers, alerts, mongoDb] = await Promise.all([
+    readOrders(),
+    getAllProducts(),
+    readUsers(),
+    readOwnerAlerts(),
+    getMongoDb(),
+  ]);
 
-  let alerts: unknown[] = [];
-  try {
-    const alertsPath = path.join(process.cwd(), "data", "owner-alerts.json");
-    if (fs.existsSync(alertsPath)) {
-      alerts = JSON.parse(fs.readFileSync(alertsPath, "utf-8"));
-    }
-  } catch {
-    alerts = [];
-  }
-
+  const users = rawUsers.map(toPublicUser);
   const totalRevenue = orders.reduce((sum, o) => sum + o.total, 0);
   const pendingPayments = orders.filter(
     (o) => o.paymentStatus !== "paid"
   ).length;
 
   return NextResponse.json({
+    database: {
+      mode: mongoDb ? "mongodb" : "local_fallback",
+      configured: isMongoConfigured(),
+      dbName: process.env.MONGODB_DB_NAME || "aaroha_kids",
+    },
     stats: {
       totalRevenue,
       totalOrders: orders.length,

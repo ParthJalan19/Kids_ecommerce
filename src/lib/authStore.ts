@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { getMongoDb } from "./mongodb";
 
 export interface UserAccount {
   id: string;
@@ -63,7 +64,7 @@ function defaultAdminUser(): UserAccount {
   };
 }
 
-function ensureUsersFile(): UserAccount[] {
+function readLocalUsers(): UserAccount[] {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(USERS_FILE)) {
@@ -74,16 +75,12 @@ function ensureUsersFile(): UserAccount[] {
     const parsed = JSON.parse(fs.readFileSync(USERS_FILE, "utf-8"));
     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
   } catch {
-    // fallback in read-only serverless environment
+    // ignore read-only FS
   }
   return [defaultAdminUser()];
 }
 
-export function readUsers(): UserAccount[] {
-  return ensureUsersFile();
-}
-
-export function writeUsers(users: UserAccount[]) {
+function writeLocalUsers(users: UserAccount[]) {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
@@ -92,20 +89,89 @@ export function writeUsers(users: UserAccount[]) {
   }
 }
 
+async function ensureAdminInMongo() {
+  const db = await getMongoDb();
+  if (!db) return null;
+  const col = db.collection<UserAccount>("users");
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@aarohakids.in").toLowerCase();
+  const exists = await col.findOne({ email: adminEmail });
+  if (!exists) {
+    await col.insertOne(defaultAdminUser());
+  }
+  return col;
+}
+
+export async function readUsers(): Promise<UserAccount[]> {
+  const col = await ensureAdminInMongo();
+  if (col) {
+    const docs = await col
+      .find({}, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
+    return docs as unknown as UserAccount[];
+  }
+  return readLocalUsers();
+}
+
+export async function createUser(user: UserAccount): Promise<UserAccount> {
+  const col = await ensureAdminInMongo();
+  if (col) {
+    await col.insertOne({ ...user });
+    return user;
+  }
+  const existing = readLocalUsers();
+  writeLocalUsers([user, ...existing]);
+  return user;
+}
+
+export async function updateUserById(
+  id: string,
+  patch: Partial<Pick<UserAccount, "name" | "phone" | "savedAddress">>
+): Promise<UserAccount | null> {
+  const col = await ensureAdminInMongo();
+  if (col) {
+    await col.updateOne({ id }, { $set: patch });
+    const doc = await col.findOne({ id }, { projection: { _id: 0 } });
+    return (doc as unknown as UserAccount) || null;
+  }
+  const users = readLocalUsers();
+  const idx = users.findIndex((u) => u.id === id);
+  if (idx === -1) return null;
+  users[idx] = { ...users[idx], ...patch };
+  writeLocalUsers(users);
+  return users[idx];
+}
+
+export async function findUserByEmail(
+  email: string
+): Promise<UserAccount | undefined> {
+  const normalized = email.trim().toLowerCase();
+  const col = await ensureAdminInMongo();
+  if (col) {
+    const doc = await col.findOne(
+      { email: normalized },
+      { projection: { _id: 0 } }
+    );
+    return (doc as unknown as UserAccount) || undefined;
+  }
+  return readLocalUsers().find((u) => u.email.toLowerCase() === normalized);
+}
+
+export async function findUserById(
+  id: string
+): Promise<UserAccount | undefined> {
+  const col = await ensureAdminInMongo();
+  if (col) {
+    const doc = await col.findOne({ id }, { projection: { _id: 0 } });
+    return (doc as unknown as UserAccount) || undefined;
+  }
+  return readLocalUsers().find((u) => u.id === id);
+}
+
 export function toPublicUser(u: UserAccount): PublicUser {
   const { passwordHash: _, ...rest } = u;
   void _;
   return rest;
-}
-
-export function findUserByEmail(email: string): UserAccount | undefined {
-  return readUsers().find(
-    (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-  );
-}
-
-export function findUserById(id: string): UserAccount | undefined {
-  return readUsers().find((u) => u.id === id);
 }
 
 export function createSessionToken(user: PublicUser): string {
@@ -114,7 +180,7 @@ export function createSessionToken(user: PublicUser): string {
       id: user.id,
       email: user.email,
       role: user.role,
-      exp: Date.now() + 1000 * 60 * 60 * 24 * 14, // 14 days
+      exp: Date.now() + 1000 * 60 * 60 * 24 * 14,
     })
   ).toString("base64url");
 

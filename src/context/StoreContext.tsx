@@ -9,7 +9,25 @@ interface ToastMessage {
   text: string;
 }
 
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: "customer" | "admin";
+  createdAt: string;
+  savedAddress?: {
+    addressLine1: string;
+    landmark?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+}
+
 interface StoreContextValue {
+  user: AuthUser | null;
+  authLoading: boolean;
   cart: CartItem[];
   wishlist: string[];
   orders: OrderRecord[];
@@ -39,6 +57,8 @@ interface StoreContextValue {
   removePromoCode: () => void;
   addOrderRecord: (order: OrderRecord) => void;
   showToast: (text: string) => void;
+  refreshUser: () => Promise<AuthUser | null>;
+  logout: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
@@ -48,6 +68,8 @@ const WISHLIST_KEY = "aaroha_wishlist_v1";
 const ORDERS_KEY = "aaroha_orders_v1";
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -60,7 +82,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [giftNote, setGiftNote] = useState("");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const refreshUser = async (): Promise<AuthUser | null> => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = await res.json();
+      setUser(data.user || null);
+      return data.user || null;
+    } catch {
+      setUser(null);
+      return null;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/me", { method: "DELETE" });
+    } catch {
+      // ignore
+    }
+    setUser(null);
+    showToast("Signed out safely");
+  };
+
   useEffect(() => {
+    refreshUser();
     try {
       const savedCart = localStorage.getItem(CART_KEY);
       const savedWishlist = localStorage.getItem(WISHLIST_KEY);
@@ -261,6 +308,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <StoreContext.Provider
       value={{
+        user,
+        authLoading,
         cart,
         wishlist,
         orders,
@@ -290,6 +339,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removePromoCode,
         addOrderRecord,
         showToast,
+        refreshUser,
+        logout,
       }}
     >
       {children}

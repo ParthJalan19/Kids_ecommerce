@@ -10,6 +10,7 @@ import {
   Search,
   ShoppingBag,
   Sparkles,
+  User,
   X,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
@@ -17,7 +18,7 @@ import { CATEGORIES } from "@/lib/catalog";
 import { useStore } from "@/context/StoreContext";
 
 export function Navbar() {
-  const { cartCount, wishlist, setCartOpen, setSearchOpen } = useStore();
+  const { user, cartCount, wishlist, setCartOpen, setSearchOpen } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [categoryHover, setCategoryHover] = useState(false);
 
@@ -160,6 +161,22 @@ export function Navbar() {
               )}
             </Link>
 
+            {/* Account / Sign In Icon */}
+            <Link
+              href="/account"
+              className="p-2 rounded-full hover:bg-[#FFF2C6] text-[#233230] hover:text-[#B87E00] transition inline-flex items-center justify-center"
+              aria-label={user ? `Account (${user.name})` : "Sign In / Register"}
+              title={user ? `Signed in as ${user.name}` : "Sign In / Register"}
+            >
+              {user ? (
+                <span className="w-6 h-6 rounded-full bg-[#2C8A83] text-white text-[11px] font-bold flex items-center justify-center">
+                  {user.name.charAt(0).toUpperCase()}
+                </span>
+              ) : (
+                <User className="w-4 h-4 sm:w-5 sm:h-5" />
+              )}
+            </Link>
+
             {/* Box Icon for Orders (visible on both mobile and desktop) */}
             <Link
               href="/orders"
@@ -228,6 +245,22 @@ export function Navbar() {
                 >
                   New Arrivals
                 </Link>
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block py-2 px-3 rounded-xl font-semibold hover:bg-[#FFF2C6]"
+                >
+                  {user ? `My Account (${user.name})` : "Sign In / Register"}
+                </Link>
+                {user?.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block py-2 px-3 rounded-xl font-semibold bg-[#ECE9FC] text-[#5146B5]"
+                  >
+                    Owner Admin Dashboard
+                  </Link>
+                )}
                 <Link
                   href="/shop?filter=wishlist"
                   onClick={() => setMobileMenuOpen(false)}

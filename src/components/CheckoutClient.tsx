@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -90,6 +90,7 @@ function detectCardBrand(num: string): string {
 export function CheckoutClient() {
   const router = useRouter();
   const {
+    user,
     cart,
     subtotal,
     discount,
@@ -118,6 +119,21 @@ export function CheckoutClient() {
     state: "Rajasthan",
     pincode: "",
   });
+
+  // Auto-fill checkout address from logged-in customer profile
+  useEffect(() => {
+    if (!user) return;
+    setAddress((prev) => ({
+      ...prev,
+      fullName: prev.fullName || user.name || "",
+      email: prev.email || user.email || "",
+      phone: prev.phone || user.phone || "",
+      addressLine1: prev.addressLine1 || user.savedAddress?.addressLine1 || "",
+      city: prev.city || user.savedAddress?.city || "",
+      state: user.savedAddress?.state || prev.state,
+      pincode: prev.pincode || user.savedAddress?.pincode || "",
+    }));
+  }, [user]);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("razorpay");
   const [promoInput, setPromoInput] = useState("");

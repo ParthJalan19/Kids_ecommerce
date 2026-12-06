@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { BRAND, PROMO_CODES } from "@/lib/catalog";
 import { findOrderById, readOrders, saveOrder } from "@/lib/orderStore";
 import { sendOwnerOrderAlert } from "@/lib/ownerAlert";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/authStore";
 import { CartItem, OrderRecord, PaymentMethod, ShippingAddress } from "@/lib/types";
 
 export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
+  const email = req.nextUrl.searchParams.get("email")?.trim().toLowerCase();
   if (id) {
     const order = findOrderById(id);
     if (!order) {
@@ -13,8 +15,44 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json({ order });
   }
-  const orders = readOrders();
+  let orders = readOrders();
+  if (email) {
+    orders = orders.filter(
+      (o) => o.shippingAddress.email?.toLowerCase() === email
+    );
+  }
   return NextResponse.json({ orders });
+}
+
+export async function PATCH(req: NextRequest) {
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = verifySessionToken(token);
+  if (session?.role !== "admin") {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
+  const { id, paymentStatus, status } = (await req.json()) as {
+    id?: string;
+    paymentStatus?: OrderRecord["paymentStatus"];
+    status?: OrderRecord["status"];
+  };
+
+  if (!id) {
+    return NextResponse.json({ error: "Order ID required" }, { status: 400 });
+  }
+
+  const existing = findOrderById(id);
+  if (!existing) {
+    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  }
+
+  const updated: OrderRecord = {
+    ...existing,
+    paymentStatus: paymentStatus ?? existing.paymentStatus,
+    status: status ?? existing.status,
+  };
+  saveOrder(updated);
+  return NextResponse.json({ ok: true, order: updated });
 }
 
 interface CreateOrderBody {

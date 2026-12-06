@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Heart, SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES, formatINR, PRODUCTS } from "@/lib/catalog";
+import { Product } from "@/lib/types";
 import { ProductCard } from "./ProductCard";
 import { BackButton } from "./BackButton";
 import { useStore } from "@/context/StoreContext";
@@ -16,12 +17,25 @@ export function ShopClient() {
   const paramFilter = searchParams.get("filter") || "";
   const paramQuery = searchParams.get("q") || "";
 
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
   const [selectedCategory, setSelectedCategory] = useState(paramCat);
   const [onlyNew, setOnlyNew] = useState(paramFilter === "new");
   const [onlyWishlist, setOnlyWishlist] = useState(paramFilter === "wishlist");
   const [maxPrice, setMaxPrice] = useState<number>(20000);
   const [sortBy, setSortBy] = useState<string>("featured");
   const [searchQuery, setSearchQuery] = useState(paramQuery);
+
+  // Fetch live catalog (includes any products added or updated in /admin)
+  useEffect(() => {
+    fetch("/api/products", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.products) && d.products.length > 0) {
+          setCatalogProducts(d.products);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Sync state whenever URL query params change (e.g., clicking Navbar links while on /shop)
   useEffect(() => {
@@ -32,7 +46,7 @@ export function ShopClient() {
   }, [paramCat, paramFilter, paramQuery]);
 
   const filteredProducts = useMemo(() => {
-    let list = [...PRODUCTS];
+    let list = [...catalogProducts];
 
     if (selectedCategory !== "all") {
       list = list.filter((p) => p.category === selectedCategory);
@@ -61,6 +75,7 @@ export function ShopClient() {
 
     return list;
   }, [
+    catalogProducts,
     selectedCategory,
     onlyNew,
     onlyWishlist,

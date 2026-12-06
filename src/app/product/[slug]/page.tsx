@@ -1,7 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BRAND, getProductBySlug, PRODUCTS } from "@/lib/catalog";
+import { BRAND, PRODUCTS } from "@/lib/catalog";
+import { getAllProducts } from "@/lib/productStore";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
 import { JsonLd } from "@/components/JsonLd";
 
@@ -17,7 +18,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = getAllProducts().find((p) => p.slug === slug);
   if (!product) {
     return { title: "Product Not Found" };
   }
@@ -34,13 +35,14 @@ export async function generateMetadata({
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const allProducts = getAllProducts();
+  const product = allProducts.find((p) => p.slug === slug);
 
   if (!product) {
     notFound();
   }
 
-  const related = PRODUCTS.filter(
+  const related = allProducts.filter(
     (p) => p.id !== product.id && (p.category === product.category || p.featured)
   ).slice(0, 4);
 

@@ -1,3 +1,4 @@
+import dns from "dns";
 import { Db, MongoClient } from "mongodb";
 
 declare global {
@@ -5,20 +6,43 @@ declare global {
 }
 
 export function isMongoConfigured(): boolean {
-  return Boolean(process.env.MONGODB_URI && process.env.MONGODB_URI.trim());
+  const uri = process.env.MONGODB_URI?.trim();
+  return Boolean(
+    uri && !uri.includes("<db_username>") && !uri.includes("<db_password>")
+  );
+}
+
+async function connectWithSrvFallback(uri: string): Promise<MongoClient> {
+  const opts = {
+    maxPoolSize: 10,
+    serverSelectionTimeoutMS: 5000,
+  };
+  try {
+    const client = new MongoClient(uri, opts);
+    return await client.connect();
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === "ECONNREFUSED" || code === "ESERVFAIL" || code === "ENOTFOUND") {
+      // Retry with public DNS (fixes Windows ISP router SRV lookup failures)
+      try {
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+      } catch {
+        // ignore
+      }
+      const retryClient = new MongoClient(uri, opts);
+      return await retryClient.connect();
+    }
+    throw err;
+  }
 }
 
 export async function getMongoDb(): Promise<Db | null> {
-  const uri = process.env.MONGODB_URI?.trim();
-  if (!uri) return null;
+  if (!isMongoConfigured()) return null;
+  const uri = process.env.MONGODB_URI!.trim();
 
   try {
     if (!globalThis._mongoClientPromise) {
-      const client = new MongoClient(uri, {
-        maxPoolSize: 10,
-        serverSelectionTimeoutMS: 5000,
-      });
-      globalThis._mongoClientPromise = client.connect();
+      globalThis._mongoClientPromise = connectWithSrvFallback(uri);
     }
     const client = await globalThis._mongoClientPromise;
     const dbName = process.env.MONGODB_DB_NAME?.trim() || "aaroha_kids";

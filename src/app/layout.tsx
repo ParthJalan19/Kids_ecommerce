@@ -1,13 +1,9 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
-import { CartDrawer } from "@/components/CartDrawer";
-import { SearchModal } from "@/components/SearchModal";
-import { MobileFloatingCartBar } from "@/components/MobileFloatingCartBar";
+import { StorefrontChrome } from "@/components/StorefrontChrome";
 import { JsonLd } from "@/components/JsonLd";
 import { BRAND } from "@/lib/catalog";
 
@@ -142,14 +138,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#FFFDF9] text-[#2B2623]">
         <JsonLd data={[organizationJsonLd, websiteJsonLd]} />
         <StoreProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <CartDrawer />
-          <SearchModal />
-          <Suspense fallback={null}>
-            <MobileFloatingCartBar />
-          </Suspense>
+          <StorefrontChrome>{children}</StorefrontChrome>
         </StoreProvider>
       </body>
     </html>

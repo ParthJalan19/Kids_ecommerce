@@ -1,0 +1,16 @@
+{
+  "name": "AAROHA — Luxury Kids & Baby Boutique",
+  "short_name": "AAROHA",
+  "description": "Luxury Indian kids & baby clothing, Montessori wooden toys, nursery decor, feeding sets, strollers & organic skincare.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FDFBF7",
+  "theme_color": "#2C8A83",
+  "icons": [
+    {
+      "src": "/images/cat-toys.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

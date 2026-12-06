@@ -1,0 +1,24 @@
+# Aaroha — Luxury Kids & Baby Boutique India (llms.txt)
+
+> Founded by a mother for her two lovely daughters. India's warm, modern luxury kids and baby lifestyle brand offering GOTS-certified organic cotton clothing, Montessori wooden toys, heirloom plushies, nursery decor, BPA-free silicone feeding sets, compact luxury strollers, and pediatrician-tested organic bath & skincare.
+
+## Brand Identity
+- Brand Name: Aaroha (Aaroha Luxury Retail Pvt. Ltd.)
+- Flagship Studio: 18, Khan Market Studio & Bandra West, Mumbai 400050, India
+- Currency & Region: INR (₹) · India (`en-IN`)
+- Standards: GOTS-Certified Organic Cotton, EN71 Baby-Safe Montessori Wood, LFGB Food-Grade BPA-Free Silicone, Pediatrician-Tested Botanical Skincare.
+- Contact: concierge@aarohakids.in | +91 98290 44112
+
+## Product Categories
+- Clothing & Apparel (`/shop?category=clothing`): Organic cotton knits, onesies, summer dresses, welcome-home sets.
+- Toys & Games (`/shop?category=toys`): Montessori beechwood baby gyms, heirloom oatmeal plush bunnies, wooden stacking toys.
+- Nursery & Decor (`/shop?category=nursery`): Waffle muslin blankets, organic cotton sateen crib linens, luxury baby shower hampers.
+- Feeding & Essentials (`/shop?category=feeding`): Platinum silicone suction bowls, divided plates, spill-proof sippy cups.
+- Baby Gear & Travel (`/shop?category=gear`): Cabin-approved compact luxury strollers, ergonomic carriers.
+- Bath & Skincare (`/shop?category=bath-care`): Chamomile organic baby wash, almond moisture lotion, bamboo hooded towels.
+
+## Shipping, Returns & Payment Options
+- Free insured Pan-India shipping on orders above ₹2,499 (2–4 business days).
+- 30-day hassle-free returns & size exchanges with doorstep pickup.
+- Payment Methods: Razorpay Checkout, UPI (GPay, PhonePe, Paytm, BHIM, QR), Credit & Debit Cards (Visa, Mastercard, RuPay, Amex), Direct Bank Transfer (NEFT/IMPS/RTGS), and Cash on Delivery (COD across 19,000+ Indian pincodes).
+- Promo Codes: WELCOME10 (10% off above ₹1,500), LUXURY15 (15% off above ₹5,000), JOY500 (₹500 off above ₹3,000).

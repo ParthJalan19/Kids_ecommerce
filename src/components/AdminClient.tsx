@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   BellRing,
   CheckCircle2,
-  Database,
   ExternalLink,
   IndianRupee,
   LayoutDashboard,
@@ -429,24 +428,6 @@ export function AdminClient() {
         </button>
       </div>
 
-      {/* Live DB Pill */}
-      <div className="px-4 pt-4">
-        <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-medium border ${
-            data?.database?.mode === "mongodb"
-              ? "bg-emerald-950/60 border-emerald-700/60 text-emerald-300"
-              : "bg-amber-950/50 border-amber-700/50 text-amber-300"
-          }`}
-        >
-          <Database className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">
-            {data?.database?.mode === "mongodb"
-              ? `MongoDB: ${data.database.dbName}`
-              : "Local Fallback Mode"}
-          </span>
-        </div>
-      </div>
-
       {/* Sidebar Nav */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
@@ -638,7 +619,7 @@ export function AdminClient() {
                     + Add New Product
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Publish new inventory directly to MongoDB
+                    Publish new products directly to your live store
                   </p>
                 </button>
                 <button
